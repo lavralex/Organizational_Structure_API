@@ -3,7 +3,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Department, Employee
-from app.schemas import DepartmentCreate, DepartmentTreeNode, EmployeeRead
+from app.schemas import DepartmentCreate, DepartmentTreeNode, DepartmentUpdate, EmployeeRead
 
 
 class DepartmentNotFoundError(Exception):
@@ -15,6 +15,14 @@ class ParentDepartmentNotFoundError(Exception):
 
 
 class DepartmentNameConflictError(Exception):
+    pass
+
+
+class DepartmentSelfParentError(Exception):
+    pass
+
+
+class DepartmentCycleError(Exception):
     pass
 
 
@@ -98,3 +106,45 @@ async def get_department_tree(
         )
 
     return await build_node(root, 0)
+
+
+async def update_department(
+    session: AsyncSession,
+    department_id: int,
+    payload: DepartmentUpdate,
+) -> Department:
+    department = await session.get(Department, department_id)
+    if department is None:
+        raise DepartmentNotFoundError
+
+    if payload.parent_id is not None:
+        if payload.parent_id == department_id:
+            raise DepartmentSelfParentError
+
+        new_parent = await session.get(Department, payload.parent_id)
+        if new_parent is None:
+            raise ParentDepartmentNotFoundError
+
+        current: Department | None = new_parent
+        while current is not None and current.parent_id is not None:
+            if current.parent_id == department_id:
+                raise DepartmentCycleError("Department move would create a cycle")
+            current = await session.get(Department, current.parent_id)
+            if current is None:
+                break
+
+        department.parent_id = payload.parent_id
+
+    if payload.name is not None:
+        department.name = payload.name
+
+    try:
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        if "uq_departments_parent_id_name" in str(exc.orig):
+            raise DepartmentNameConflictError from exc
+        raise
+
+    await session.refresh(department)
+    return department
