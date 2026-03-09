@@ -31,6 +31,9 @@ src = ["app", "tests"]
 select = ["E", "F", "I", "B", "UP"]
 ignore = ["E501"]
 
+[tool.ruff.lint.per-file-ignores]
+"app/api/*.py" = ["B008"]
+
 [tool.mypy]
 python_version = "3.11"
 disallow_untyped_defs = true

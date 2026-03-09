@@ -1,4 +1,4 @@
-.PHONY: mig-new mig-up mig-current check check-docker qa stage commit
+.PHONY: mig-new mig-up mig-current check check-docker qa stage commit up down logs api-shell run-local
 
 MIG_MSG ?= new migration
 
@@ -24,3 +24,18 @@ add:
 
 commit:
 	uv run --no-sync cz commit
+
+up:
+	docker compose up -d
+
+down:
+	docker compose down
+
+logs:
+	docker compose logs -f api
+
+api-shell:
+	docker compose run --rm api sh
+
+run-local:
+	uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
