@@ -1,8 +1,9 @@
-from app.models import Department
-from app.schemas import DepartmentCreate
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models import Department
+from app.schemas import DepartmentCreate
 
 
 class ParentDepartmentNotFoundError(Exception):
