@@ -2,8 +2,12 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Department
-from app.schemas import DepartmentCreate
+from app.models import Department, Employee
+from app.schemas import DepartmentCreate, DepartmentTreeNode, EmployeeRead
+
+
+class DepartmentNotFoundError(Exception):
+    pass
 
 
 class ParentDepartmentNotFoundError(Exception):
@@ -48,3 +52,49 @@ async def create_department(
 
     await session.refresh(department)
     return department
+
+
+async def get_department_tree(
+    session: AsyncSession,
+    department_id: int,
+    depth: int,
+    include_employees: bool,
+) -> DepartmentTreeNode:
+    root = await session.scalar(select(Department).where(Department.id == department_id))
+    if root is None:
+        raise DepartmentNotFoundError
+
+    async def build_node(dep: Department, level: int) -> DepartmentTreeNode:
+        employees: list[EmployeeRead] = []
+        if include_employees:
+            employee_rows = (
+                await session.scalars(
+                    select(Employee)
+                    .where(Employee.department_id == dep.id)
+                    .order_by(Employee.created_at.asc())
+                )
+            ).all()
+            employees = [EmployeeRead.model_validate(e) for e in employee_rows]
+
+        children_nodes: list[DepartmentTreeNode] = []
+        if level < depth:
+            child_rows = (
+                await session.scalars(
+                    select(Department)
+                    .where(Department.parent_id == dep.id)
+                    .order_by(Department.created_at.asc())
+                )
+            ).all()
+            for child in child_rows:
+                children_nodes.append(await build_node(child, level + 1))
+
+        return DepartmentTreeNode(
+            id=dep.id,
+            name=dep.name,
+            parent_id=dep.parent_id,
+            created_at=dep.created_at,
+            employees=employees,
+            children=children_nodes,
+        )
+
+    return await build_node(root, 0)

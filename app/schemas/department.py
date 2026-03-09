@@ -1,8 +1,11 @@
+from __future__ import annotations
+
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.base import TrimmedStr200
+from app.schemas.employee import EmployeeRead
 
 
 class DepartmentCreate(BaseModel):
@@ -22,3 +25,8 @@ class DepartmentRead(BaseModel):
     name: str
     parent_id: int | None
     created_at: datetime
+
+
+class DepartmentTreeNode(DepartmentRead):
+    employees: list[EmployeeRead] = Field(default_factory=list)
+    children: list[DepartmentTreeNode] = Field(default_factory=list)

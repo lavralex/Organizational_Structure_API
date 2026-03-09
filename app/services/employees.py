@@ -5,7 +5,7 @@ from app.models import Department, Employee
 from app.schemas import EmployeeCreate
 
 
-class DepartmentNotFoundError(Exception):
+class EmployeeDepartmentNotFoundError(Exception):
     pass
 
 
@@ -18,7 +18,7 @@ async def create_employee(
         select(Department.id).where(Department.id == department_id)
     )
     if department_exists is None:
-        raise DepartmentNotFoundError
+        raise EmployeeDepartmentNotFoundError
 
     employee = Employee(
         department_id=department_id,

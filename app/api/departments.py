@@ -1,14 +1,22 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_session
-from app.schemas import DepartmentCreate, DepartmentRead, EmployeeCreate, EmployeeRead
+from app.schemas import (
+    DepartmentCreate,
+    DepartmentRead,
+    DepartmentTreeNode,
+    EmployeeCreate,
+    EmployeeRead,
+)
 from app.services.departments import (
     DepartmentNameConflictError,
+    DepartmentNotFoundError,
     ParentDepartmentNotFoundError,
     create_department,
+    get_department_tree,
 )
-from app.services.employees import DepartmentNotFoundError, create_employee
+from app.services.employees import EmployeeDepartmentNotFoundError, create_employee
 
 router = APIRouter(prefix="/departments", tags=["departments"])
 
@@ -25,13 +33,33 @@ async def create_employee_endpoint(
 ) -> EmployeeRead:
     try:
         employee = await create_employee(session, department_id, payload)
-    except DepartmentNotFoundError as exc:
+    except EmployeeDepartmentNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Department not found",
         ) from exc
 
     return EmployeeRead.model_validate(employee)
+
+
+@router.get("/{department_id}", response_model=DepartmentTreeNode)
+async def get_department_endpoint(
+    department_id: int,
+    depth: int = Query(default=1, ge=0, le=5),
+    include_employees: bool = Query(default=True),
+    session: AsyncSession = Depends(get_session),
+) -> DepartmentTreeNode:
+    try:
+        return await get_department_tree(
+            session=session,
+            department_id=department_id,
+            depth=depth,
+            include_employees=include_employees,
+        )
+    except DepartmentNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Department not found"
+        ) from exc
 
 
 @router.post("/", response_model=DepartmentRead, status_code=status.HTTP_201_CREATED)
