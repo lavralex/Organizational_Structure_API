@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,6 +23,22 @@ class DepartmentSelfParentError(Exception):
 
 
 class DepartmentCycleError(Exception):
+    pass
+
+
+class DepartmentDeleteModeError(Exception):
+    pass
+
+
+class ReassignTargetRequiredError(Exception):
+    pass
+
+
+class ReassignTargetNotFoundError(Exception):
+    pass
+
+
+class ReassignTargetConflictError(Exception):
     pass
 
 
@@ -148,3 +164,47 @@ async def update_department(
 
     await session.refresh(department)
     return department
+
+
+async def delete_department(
+    session: AsyncSession,
+    department_id: int,
+    mode: str,
+    reassign_to_department_id: int | None,
+) -> None:
+    department = await session.get(Department, department_id)
+    if department is None:
+        raise DepartmentNotFoundError
+
+    if mode == "cascade":
+        await session.delete(department)
+        await session.commit()
+        return
+
+    if mode != "reassign":
+        raise DepartmentDeleteModeError
+
+    if reassign_to_department_id is None:
+        raise ReassignTargetRequiredError
+
+    if reassign_to_department_id == department_id:
+        raise ReassignTargetConflictError
+
+    reassign_target = await session.get(Department, reassign_to_department_id)
+    if reassign_target is None:
+        raise ReassignTargetNotFoundError
+
+    await session.execute(
+        update(Employee)
+        .where(Employee.department_id == department_id)
+        .values(department_id=reassign_to_department_id)
+    )
+
+    await session.execute(
+        update(Department)
+        .where(Department.parent_id == department_id)
+        .values(parent_id=department.parent_id)
+    )
+
+    await session.execute(delete(Department).where(Department.id == department_id))
+    await session.commit()

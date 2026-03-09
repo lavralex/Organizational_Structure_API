@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_session
@@ -12,11 +12,16 @@ from app.schemas import (
 )
 from app.services.departments import (
     DepartmentCycleError,
+    DepartmentDeleteModeError,
     DepartmentNameConflictError,
     DepartmentNotFoundError,
     DepartmentSelfParentError,
     ParentDepartmentNotFoundError,
+    ReassignTargetConflictError,
+    ReassignTargetNotFoundError,
+    ReassignTargetRequiredError,
     create_department,
+    delete_department,
     get_department_tree,
     update_department,
 )
@@ -116,3 +121,46 @@ async def update_department_endpoint(
         ) from exc
 
     return DepartmentRead.model_validate(department)
+
+
+@router.delete("/{department_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_department_endpoint(
+    department_id: int,
+    mode: str = Query(default="cascade"),
+    reassign_to_department_id: int | None = Query(default=None),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    try:
+        await delete_department(
+            session=session,
+            department_id=department_id,
+            mode=mode,
+            reassign_to_department_id=reassign_to_department_id,
+        )
+    except DepartmentNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Department not found",
+        ) from exc
+    except ReassignTargetNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Reassign target department not found",
+        ) from exc
+    except DepartmentDeleteModeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid mode. Use 'cascade' or 'reassign'",
+        ) from exc
+    except ReassignTargetRequiredError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="reassign_to_department_id is required when mode=reassign",
+        ) from exc
+    except ReassignTargetConflictError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cannot reassign to the same department being deleted",
+        ) from exc
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
