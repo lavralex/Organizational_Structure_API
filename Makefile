@@ -1,4 +1,4 @@
-.PHONY: mig-new mig-up mig-current check check-docker qa stage commit up down logs api-shell run-local
+.PHONY: mig-new mig-up mig-current check check-docker qa stage commit up down logs api-shell run-local test test-docker
 
 MIG_MSG ?= new migration
 
@@ -39,3 +39,9 @@ api-shell:
 
 run-local:
 	uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+test:
+	uv run --no-sync pytest -q
+
+test-docker:
+	docker compose run --rm api sh -lc "uv sync --dev && uv run --no-sync pytest -q"

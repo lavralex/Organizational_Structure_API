@@ -102,6 +102,7 @@ make check
 - ruff
 - ruff-format
 - mypy
+- pytest
 
 ## Полезные команды Make
 
@@ -113,6 +114,8 @@ make api-shell   # shell внутри api-контейнера
 make run-local   # локальный запуск без Docker
 make add         # git add .
 make commit      # commit через commitizen
+make test        # запустить тесты локально
+make test-docker # запустить тесты в контейнере
 ```
 
 ## Примеры запросов

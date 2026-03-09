@@ -13,3 +13,9 @@ repos:
         entry: uv run --no-sync mypy
         language: system
         pass_filenames: false
+
+      - id: pytest
+        name: pytest
+        entry: uv run --no-sync pytest -q tests
+        language: system
+        pass_filenames: false
