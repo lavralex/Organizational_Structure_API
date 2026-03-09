@@ -1,4 +1,6 @@
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
@@ -8,18 +10,17 @@ from app.core.logging import setup_logging
 logger = logging.getLogger(__name__)
 
 
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    logger.info("Application startup")
+    yield
+    logger.info("Application shutdown")
+
+
 def create_app() -> FastAPI:
     setup_logging()
-    app = FastAPI(title="Org Structure API", version="0.1.0")
+    app = FastAPI(title="Org Structure API", version="0.1.0", lifespan=lifespan)
     app.include_router(departments_router)
-
-    @app.on_event("startup")
-    async def on_startup() -> None:
-        logger.info("Application startup")
-
-    @app.on_event("shutdown")
-    async def on_shutdown() -> None:
-        logger.info("Application shutdown")
 
     @app.get("/health")
     async def health() -> dict[str, str]:
