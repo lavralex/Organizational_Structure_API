@@ -1,6 +1,6 @@
 # Organizational Structure API
 
-Backend-проект на FastAPI, SQLAlchemy async, PostgreSQL, Alembic и Docker Compose.
+Учебный backend-проект на FastAPI, SQLAlchemy async, PostgreSQL, Alembic и Docker Compose.
 
 ## Стек
 
@@ -14,64 +14,46 @@ Backend-проект на FastAPI, SQLAlchemy async, PostgreSQL, Alembic и Dock
 
 ## Реализованные методы API
 
-- `POST /departments/` - создать подразделение
-- `POST /departments/{id}/employees/` - создать сотрудника в подразделении
-- `GET /departments/{id}` - получить подразделение, сотрудников и поддерево
-- `PATCH /departments/{id}` - переименовать или переместить подразделение
-- `DELETE /departments/{id}` - удалить подразделение (`cascade` или `reassign`)
-- `GET /health` - проверка доступности сервиса
-
-## Бизнес-правила
-
-- `Department.name`: trim, длина `1..200`
-- Уникальность `Department.name` в рамках одного `parent_id`
-- `Employee.full_name` и `Employee.position`: trim, длина `1..200`
-- Нельзя создать сотрудника в несуществующем подразделении (`404`)
-- Нельзя сделать подразделение родителем самого себя (`409`)
-- Нельзя создавать циклы в дереве подразделений (`409`)
-- `GET /departments/{id}`:
-  - `depth` по умолчанию `1`, максимум `5`
-  - `include_employees` по умолчанию `true`
-- `DELETE /departments/{id}`:
-  - `mode=cascade` удаляет подразделение с поддеревом и сотрудниками
-  - `mode=reassign` переводит сотрудников в `reassign_to_department_id` и удаляет подразделение
-
-## Структура проекта
-
-```text
-app/
-  api/        # роутеры
-  core/       # конфиг
-  db/         # engine/session/dependencies
-  models/     # ORM-модели
-  schemas/    # Pydantic-схемы
-  services/   # бизнес-логика
-  main.py
-alembic/
-tests/
-```
+- `POST /departments/` — создать подразделение
+- `POST /departments/{id}/employees/` — создать сотрудника в подразделении
+- `GET /departments/{id}` — получить подразделение, сотрудников и поддерево
+- `PATCH /departments/{id}` — переименовать или переместить подразделение
+- `DELETE /departments/{id}` — удалить подразделение (`cascade` или `reassign`)
+- `GET /health` — проверка доступности сервиса
 
 ## Быстрый старт
 
-1. Скопируйте env-файл:
+1. Требуется создать локальный env-файл:
 
 ```bash
 cp .env.example .env
 ```
 
-2. Поднимите контейнеры:
+2. Требуется запустить контейнеры (один из вариантов):
 
 ```bash
 make up
 ```
 
-3. Примените миграции:
+или без `make`:
+
+```bash
+docker compose up -d
+```
+
+3. Требуется применить миграции (один из вариантов):
 
 ```bash
 make mig-up
 ```
 
-4. Проверьте сервис:
+или без `make`:
+
+```bash
+docker compose run --rm api uv run --no-sync alembic upgrade head
+```
+
+4. Проверка сервиса:
 
 ```bash
 curl http://localhost:8000/health
@@ -83,44 +65,53 @@ curl http://localhost:8000/health
 {"status":"ok"}
 ```
 
-## Миграции
+## Проверка качества и тесты
 
-```bash
-make mig-current
-make mig-up
-make mig-new MIG_MSG="add something"
-```
-
-## Проверка качества
+Через `make`:
 
 ```bash
 make check
+make test
 ```
 
-Запускаются:
-
-- ruff
-- ruff-format
-- mypy
-- pytest
-
-## Полезные команды Make
+Без `make`:
 
 ```bash
-make up          # запустить сервисы
-make down        # остановить сервисы
-make logs        # смотреть логи api
-make api-shell   # shell внутри api-контейнера
-make run-local   # локальный запуск без Docker
-make add         # git add .
-make commit      # commit через commitizen
-make test        # запустить тесты локально
-make test-docker # запустить тесты в контейнере
+uv run --no-sync pre-commit run --all-files
+uv run --no-sync pytest -q
+```
+
+Тесты в контейнере:
+
+```bash
+docker compose run --rm api sh -lc "uv sync --dev && uv run --no-sync pytest -q"
+```
+
+## Полезные команды
+
+Через `make`:
+
+```bash
+make up
+make down
+make logs
+make mig-current
+make mig-new MIG_MSG="message"
+```
+
+Без `make`:
+
+```bash
+docker compose up -d
+docker compose down
+docker compose logs -f api
+docker compose run --rm api uv run --no-sync alembic current
+docker compose run --rm api uv run --no-sync alembic revision --autogenerate -m "message"
 ```
 
 ## Примеры запросов
 
-Создать подразделение:
+Создание подразделения:
 
 ```bash
 curl -X POST "http://localhost:8000/departments/" \
@@ -128,7 +119,7 @@ curl -X POST "http://localhost:8000/departments/" \
   -d '{"name":"Engineering"}'
 ```
 
-Создать сотрудника:
+Создание сотрудника:
 
 ```bash
 curl -X POST "http://localhost:8000/departments/1/employees/" \
@@ -136,13 +127,13 @@ curl -X POST "http://localhost:8000/departments/1/employees/" \
   -d '{"full_name":"Ivan Ivanov","position":"Backend Developer","hired_at":"2025-06-01"}'
 ```
 
-Получить дерево подразделения:
+Получение дерева подразделения:
 
 ```bash
 curl "http://localhost:8000/departments/1?depth=2&include_employees=true"
 ```
 
-Обновить подразделение:
+Обновление подразделения:
 
 ```bash
 curl -X PATCH "http://localhost:8000/departments/1" \
@@ -150,14 +141,8 @@ curl -X PATCH "http://localhost:8000/departments/1" \
   -d '{"name":"Engineering HQ"}'
 ```
 
-Удалить с каскадом:
+Удаление подразделения:
 
 ```bash
 curl -X DELETE "http://localhost:8000/departments/1?mode=cascade"
-```
-
-Удалить с переводом сотрудников:
-
-```bash
-curl -X DELETE "http://localhost:8000/departments/1?mode=reassign&reassign_to_department_id=2"
 ```
