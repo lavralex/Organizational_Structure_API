@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,6 +30,7 @@ from app.services.departments import (
 from app.services.employees import EmployeeDepartmentNotFoundError, create_employee
 
 router = APIRouter(prefix="/departments", tags=["departments"])
+logger = logging.getLogger(__name__)
 
 
 @router.post(
@@ -40,6 +43,7 @@ async def create_employee_endpoint(
     payload: EmployeeCreate,
     session: AsyncSession = Depends(get_session),
 ) -> EmployeeRead:
+    logger.info("Create employee request: department_id=%s", department_id)
     try:
         employee = await create_employee(session, department_id, payload)
     except EmployeeDepartmentNotFoundError as exc:
@@ -58,6 +62,12 @@ async def get_department_endpoint(
     include_employees: bool = Query(default=True),
     session: AsyncSession = Depends(get_session),
 ) -> DepartmentTreeNode:
+    logger.info(
+        "Get department request: department_id=%s depth=%s include_employees=%s",
+        department_id,
+        depth,
+        include_employees,
+    )
     try:
         return await get_department_tree(
             session=session,
@@ -76,6 +86,7 @@ async def create_department_endpoint(
     payload: DepartmentCreate,
     session: AsyncSession = Depends(get_session),
 ) -> DepartmentRead:
+    logger.info("Create department request: parent_id=%s", payload.parent_id)
     try:
         department = await create_department(session, payload)
     except ParentDepartmentNotFoundError as exc:
@@ -98,6 +109,7 @@ async def update_department_endpoint(
     payload: DepartmentUpdate,
     session: AsyncSession = Depends(get_session),
 ) -> DepartmentRead:
+    logger.info("Update department request: department_id=%s", department_id)
     try:
         department = await update_department(session, department_id, payload)
     except DepartmentNotFoundError as exc:
@@ -130,6 +142,12 @@ async def delete_department_endpoint(
     reassign_to_department_id: int | None = Query(default=None),
     session: AsyncSession = Depends(get_session),
 ) -> Response:
+    logger.info(
+        "Delete department request: department_id=%s mode=%s reassign_to_department_id=%s",
+        department_id,
+        mode,
+        reassign_to_department_id,
+    )
     try:
         await delete_department(
             session=session,
